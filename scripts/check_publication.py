@@ -54,6 +54,15 @@ def seo_errors(name, text):
         errors.append(f'{name}: 確認中の項目（data-pending-confirmation）が残っているため公開できません')
     if text.count('googletagmanager.com/gtag/js?id=G-2LC670W2CG') != 1:
         errors.append(f'{name}: GA4タグが1つではありません')
+    for m in re.finditer(r'<!-- 記事広告 開始 -->', text):
+        before = text[:m.start()]
+        if not before.rstrip().endswith('</section>'):
+            errors.append(f'{name}: 記事広告がsectionの切れ目以外に置かれています')
+        for tag in ('table', 'ul', 'ol', 'li', 'p'):
+            if len(re.findall(rf'<{tag}[\s>]', before)) > len(re.findall(rf'</{tag}>', before)):
+                errors.append(f'{name}: 記事広告が{tag}の途中にあります')
+    if len(re.findall(r'<!-- 記事広告 開始 -->', text)) > 2:
+        errors.append(f'{name}: 記事広告が3つ以上あります')
     if len(re.findall(r'<h1[\s>]', text)) != 1:
         errors.append(f'{name}: h1が1つではありません')
     for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
