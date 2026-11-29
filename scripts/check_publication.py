@@ -50,6 +50,10 @@ def seo_errors(name, text):
         errors.append(f'{name}: meta descriptionがありません')
     elif len(desc.group(1)) > 160:
         errors.append(f'{name}: meta descriptionが長すぎます（{len(desc.group(1))}字）')
+    if 'data-pending-confirmation' in text:
+        errors.append(f'{name}: 確認中の項目（data-pending-confirmation）が残っているため公開できません')
+    if text.count('googletagmanager.com/gtag/js?id=G-2LC670W2CG') != 1:
+        errors.append(f'{name}: GA4タグが1つではありません')
     if len(re.findall(r'<h1[\s>]', text)) != 1:
         errors.append(f'{name}: h1が1つではありません')
     for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S):
