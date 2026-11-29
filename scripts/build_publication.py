@@ -140,66 +140,97 @@ def article_ad(slot):
             '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>' + ARTICLE_AD_END)
 
 
-def top_level_sections(text):
-    """main 直下の section の (開始, 終了, 開始タグ) を返す。入れ子の section は数えない。"""
+VOID_TAGS = {'br', 'img', 'input', 'meta', 'link', 'hr', 'source', 'wbr', 'col', 'area', 'base', 'embed', 'param', 'track'}
+
+
+def top_level_blocks(text):
+    """main 直下の要素を (開始, 終了, タグ名, 開始タグ) で返す。script/style の中身は無視する。"""
     m = re.search(r'<main\b[^>]*>', text)
     end_main = text.rfind('</main>')
     if not m or end_main < 0:
         return []
-    out, depth, start, tag = [], 0, None, ''
-    for t in re.finditer(r'<(/?)section\b[^>]*>', text[m.end():end_main]):
-        pos = m.end() + t.start()
-        if not t.group(1):
+    body = text[m.end():end_main]
+    masked = re.sub(r'<(script|style)\b.*?</\1>', lambda x: '<' + x.group(1) + '>' + ' ' * (len(x.group(0)) - len(x.group(1)) * 2 - 5) + '</' + x.group(1) + '>', body, flags=re.S | re.I)
+    masked = re.sub(r'<!--.*?-->', lambda x: ' ' * len(x.group(0)), masked, flags=re.S)
+    out, depth, start, name, tag = [], 0, None, '', ''
+    for t in re.finditer(r'<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(/?)>', masked):
+        closing, tname, selfclose = t.group(1), t.group(2).lower(), t.group(3)
+        if tname in VOID_TAGS or selfclose:
+            if depth == 0 and not closing:
+                out.append((m.end() + t.start(), m.end() + t.end(), tname, t.group(0)))
+            continue
+        if not closing:
             if depth == 0:
-                start, tag = pos, t.group(0)
+                start, name, tag = m.end() + t.start(), tname, t.group(0)
             depth += 1
         else:
             depth -= 1
             if depth == 0 and start is not None:
-                out.append((start, m.end() + t.end(), tag))
+                out.append((start, m.end() + t.end(), name, tag))
+                start = None
     return out
 
 
+def top_level_sections(text):
+    return [(s, e, tag) for s, e, n, tag in top_level_blocks(text) if n == 'section']
+
+
+def visible_len(fragment):
+    fragment = re.sub(r'<(script|style)\b.*?</\1>', '', fragment, flags=re.S | re.I)
+    return len(re.sub(r'\s+', '', re.sub(r'<[^>]+>', '', fragment)))
+
+
 def set_article_ads(text):
-    """記事の手動広告を、説明が完結した section の切れ目だけに置く（段落・表・箇条書きの途中には置かない）。
-    途中広告：本文の中ほどにある、本文 section どうしの切れ目。末尾広告：最後の本文 section の直後。
-    アフィリエイトリンク（rel=sponsored）の直後や、運営会社の相談案内・関連記事・広告枠の隣には置かない。"""
+    """記事の手動広告を、説明が完結した切れ目（main 直下の見出し・section・出典の直前）だけに置く。
+    段落・表・箇条書きの途中や、見出しの直後には置かない。最大2枠（途中・末尾）。
+    アフィリエイトリンク（rel=sponsored）の直後・直前、運営会社の相談案内・関連記事・広告枠の隣には置かない。"""
     text = re.sub(re.escape(ARTICLE_AD_START) + '.*?' + re.escape(ARTICLE_AD_END), '', text, flags=re.S)
-    secs = top_level_sections(text)
-
-    def is_content(tag):
-        return not re.search(r'class="(?:related|ad)"|aria-label="[^"]*(?:広告|PR|相談|関連)', tag)
-
-    def ends_with_affiliate(sec):
-        return 'sponsored' in text[max(sec[0], sec[1] - 1500):sec[1]]
-
-    content = [s for s in secs if is_content(s[2])]
-    if not content:
+    blocks = top_level_blocks(text)
+    if len(blocks) < 3:
         return text
-    lo, hi = content[0][0], content[-1][1]
+
+    def special(b):
+        return bool(re.search(r'class="(?:related|ad)"|aria-label="[^"]*(?:広告|PR|相談|関連)', b[3]))
+
+    h1 = next((i for i, b in enumerate(blocks) if b[2] == 'h1'), -1)
+    related = next((i for i, b in enumerate(blocks) if 'class="related"' in b[3]), len(blocks))
+    body_start = blocks[h1 + 1][0] if h1 + 1 < len(blocks) else blocks[0][0]
+    body_end = blocks[related - 1][1] if related > 0 else blocks[-1][1]
+    total = max(1, visible_len(text[body_start:body_end]))
+    cands = []
+    for i in range(max(h1 + 2, 1), related + 1):
+        prev = blocks[i - 1]
+        nxt = blocks[i] if i < len(blocks) else None
+        if not nxt or prev[2] in ('h1', 'h2', 'h3', 'h4') or special(prev) or special(nxt):
+            continue
+        if not (nxt[2] in ('section', 'h2', 'aside') or 'class="related"' in nxt[3]):
+            continue
+        pos = prev[1]
+        before = text[body_start:pos]
+        # 直前の要素の末尾（本文150字以内）にアフィリエイトがある切れ目、次の要素の冒頭にアフィリエイトがある切れ目は使わない
+        prev_html = text[prev[0]:prev[1]]
+        last_aff = prev_html.rfind('sponsored')
+        if last_aff >= 0 and visible_len(prev_html[last_aff:]) < 150:
+            continue
+        if 'sponsored' in text[nxt[0]:nxt[0] + 300]:
+            continue
+        cands.append((pos, visible_len(before) / total, nxt))
+    if not cands:
+        return text
     inserts = {}
-    # 末尾広告：最後の本文 section から遡り、アフィリエイトで終わらない切れ目（本文の後半）に置く
-    for s in reversed(content):
-        if (s[1] - lo) / max(1, hi - lo) < 0.6:
-            break
-        if not ends_with_affiliate(s):
-            inserts[s[1]] = ARTICLE_AD_SLOTS['end']
-            break
-    if len(content) >= 3:
-        best = None
-        for s in content[:-1]:
-            i = secs.index(s)
-            nxt = secs[i + 1] if i + 1 < len(secs) else None
-            # 次の要素が本文 section で、間に他の要素がない切れ目だけを候補にする
-            if not nxt or not is_content(nxt[2]) or text[s[1]:nxt[0]].strip() or ends_with_affiliate(s):
-                continue
-            if s[1] in inserts:
-                continue
-            ratio = (s[1] - lo) / max(1, hi - lo)
-            if 0.25 <= ratio <= 0.75 and (best is None or abs(ratio - 0.45) < abs(best[1] - 0.45)):
-                best = (s[1], ratio)
-        if best and all(abs(best[0] - p) > 1500 for p in inserts):
-            inserts[best[0]] = ARTICLE_AD_SLOTS['mid']
+    tail = [c for c in cands if c[1] >= 0.6]
+    if tail:
+        # 出典の直前・本文 section の直前を優先し、なければ最後の切れ目
+        pref = [c for c in tail if c[2][2] in ('aside', 'section', 'h2') and 'class="related"' not in c[2][3]]
+        end = (pref or tail)[-1]
+        inserts[end[0]] = ARTICLE_AD_SLOTS['end']
+    mids = [c for c in cands if 0.25 <= c[1] <= 0.7 and c[0] not in inserts]
+    if inserts:
+        e = next(iter(inserts))
+        mids = [c for c in mids if visible_len(text[min(c[0], e):max(c[0], e)]) >= 400]
+    if mids:
+        mid = min(mids, key=lambda c: abs(c[1] - 0.45))
+        inserts[mid[0]] = ARTICLE_AD_SLOTS['mid']
     for pos in sorted(inserts, reverse=True):
         text = text[:pos] + article_ad(inserts[pos]) + text[pos:]
     return text
