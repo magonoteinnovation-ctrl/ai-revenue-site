@@ -13,6 +13,7 @@ class PublicationTests(unittest.TestCase):
         self.assertIn('page_location:location.origin+location.pathname', page)
         self.assertIn("c.traffic_type='internal'", page)
         self.assertNotIn('location.href', page)
+        self.assertIn("gtag('set',c);gtag('config'", page)
 
     def test_build_links_escape_and_sitemap(self):
         with tempfile.TemporaryDirectory() as tmp:
