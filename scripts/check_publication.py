@@ -56,8 +56,10 @@ def seo_errors(name, text):
         errors.append(f'{name}: GA4タグが1つではありません')
     for m in re.finditer(r'<!-- 記事広告 開始 -->', text):
         before = text[:m.start()]
-        if not before.rstrip().endswith('</section>'):
-            errors.append(f'{name}: 記事広告がsectionの切れ目以外に置かれています')
+        if not re.search(r'</(?:section|p|ul|ol|table|div|aside)>\s*$', before):
+            errors.append(f'{name}: 記事広告が説明の切れ目以外に置かれています')
+        if re.search(r'</h[1-4]>\s*$', before):
+            errors.append(f'{name}: 記事広告が見出しの直後にあります')
         for tag in ('table', 'ul', 'ol', 'li', 'p'):
             if len(re.findall(rf'<{tag}[\s>]', before)) > len(re.findall(rf'</{tag}>', before)):
                 errors.append(f'{name}: 記事広告が{tag}の途中にあります')
