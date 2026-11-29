@@ -128,6 +128,82 @@ def set_pr_note(text):
         text = text.replace('</h1>', '</h1>' + PR_NOTE, 1)
     return text
 
+ARTICLE_AD_START, ARTICLE_AD_END = '<!-- 記事広告 開始 -->', '<!-- 記事広告 終了 -->'
+ARTICLE_AD_SLOTS = {'mid': '4680683168', 'end': '1144442038'}
+
+
+def article_ad(slot):
+    return (ARTICLE_AD_START + '<div class="article-ad" style="margin:40px 0 48px;padding-top:12px;'
+            'border-top:1px solid #d9e3d6;text-align:center"><p style="margin:0 0 6px;font-size:12px;color:#566b60">'
+            'スポンサーリンク</p><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-8158546915072061" '
+            f'data-ad-slot="{slot}" data-ad-format="auto" data-full-width-responsive="true"></ins>'
+            '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>' + ARTICLE_AD_END)
+
+
+def top_level_sections(text):
+    """main 直下の section の (開始, 終了, 開始タグ) を返す。入れ子の section は数えない。"""
+    m = re.search(r'<main\b[^>]*>', text)
+    end_main = text.rfind('</main>')
+    if not m or end_main < 0:
+        return []
+    out, depth, start, tag = [], 0, None, ''
+    for t in re.finditer(r'<(/?)section\b[^>]*>', text[m.end():end_main]):
+        pos = m.end() + t.start()
+        if not t.group(1):
+            if depth == 0:
+                start, tag = pos, t.group(0)
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0 and start is not None:
+                out.append((start, m.end() + t.end(), tag))
+    return out
+
+
+def set_article_ads(text):
+    """記事の手動広告を、説明が完結した section の切れ目だけに置く（段落・表・箇条書きの途中には置かない）。
+    途中広告：本文の中ほどにある、本文 section どうしの切れ目。末尾広告：最後の本文 section の直後。
+    アフィリエイトリンク（rel=sponsored）の直後や、運営会社の相談案内・関連記事・広告枠の隣には置かない。"""
+    text = re.sub(re.escape(ARTICLE_AD_START) + '.*?' + re.escape(ARTICLE_AD_END), '', text, flags=re.S)
+    secs = top_level_sections(text)
+
+    def is_content(tag):
+        return not re.search(r'class="(?:related|ad)"|aria-label="[^"]*(?:広告|PR|相談|関連)', tag)
+
+    def ends_with_affiliate(sec):
+        return 'sponsored' in text[max(sec[0], sec[1] - 1500):sec[1]]
+
+    content = [s for s in secs if is_content(s[2])]
+    if not content:
+        return text
+    lo, hi = content[0][0], content[-1][1]
+    inserts = {}
+    # 末尾広告：最後の本文 section から遡り、アフィリエイトで終わらない切れ目（本文の後半）に置く
+    for s in reversed(content):
+        if (s[1] - lo) / max(1, hi - lo) < 0.6:
+            break
+        if not ends_with_affiliate(s):
+            inserts[s[1]] = ARTICLE_AD_SLOTS['end']
+            break
+    if len(content) >= 3:
+        best = None
+        for s in content[:-1]:
+            i = secs.index(s)
+            nxt = secs[i + 1] if i + 1 < len(secs) else None
+            # 次の要素が本文 section で、間に他の要素がない切れ目だけを候補にする
+            if not nxt or not is_content(nxt[2]) or text[s[1]:nxt[0]].strip() or ends_with_affiliate(s):
+                continue
+            if s[1] in inserts:
+                continue
+            ratio = (s[1] - lo) / max(1, hi - lo)
+            if 0.25 <= ratio <= 0.75 and (best is None or abs(ratio - 0.45) < abs(best[1] - 0.45)):
+                best = (s[1], ratio)
+        if best and all(abs(best[0] - p) > 1500 for p in inserts):
+            inserts[best[0]] = ARTICLE_AD_SLOTS['mid']
+    for pos in sorted(inserts, reverse=True):
+        text = text[:pos] + article_ad(inserts[pos]) + text[pos:]
+    return text
+
 
 def set_related(text, block):
     text = re.sub(re.escape(RELATED_START) + '.*?' + re.escape(RELATED_END), '', text, flags=re.S)
@@ -263,6 +339,7 @@ main{max-width:900px;padding:40px 22px 70px;margin:auto}h1{font-size:34px}
         kind = 'article' if path.startswith('articles/') or path in GUIDE_PATHS else 'page'
         if kind == 'article':
             text = set_related(text, related_block(path, entries))
+            text = set_article_ads(text)
             text = set_pr_note(text)
         text = seo_meta(text, BASE + ('' if path == 'index.html' else path), kind, dated_items.get(path), image)
         file.write_text(text, encoding='utf-8')
