@@ -10,6 +10,13 @@ GOOD = ('<html><head><title>記事｜暮らしのまごの手</title><meta name=
 
 
 class CheckTests(unittest.TestCase):
+    def test_article_ad_must_be_between_sections(self):
+        ad = '<!-- 記事広告 開始 --><div class="article-ad"></div><!-- 記事広告 終了 -->'
+        good = GOOD.format(body='<section><p>a</p></section>' + ad)
+        self.assertEqual([e for e in seo_errors('a.html', good) if '記事広告' in e], [])
+        bad = GOOD.format(body='<section><ul><li>a' + ad + '</li></ul></section>')
+        self.assertTrue(any('記事広告' in e for e in seo_errors('a.html', bad)))
+
     def test_pending_confirmation_blocks_publication(self):
         page = GOOD.format(body='<p data-pending-confirmation="tax">確認中</p>')
         self.assertTrue(any('確認中の項目' in e for e in seo_errors('a.html', page)))
