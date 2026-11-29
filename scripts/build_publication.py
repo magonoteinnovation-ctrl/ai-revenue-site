@@ -177,13 +177,14 @@ def seo_meta(text, url, kind, modified=None, image=None):
 GA_ID = 'G-2LC670W2CG'
 GA_START, GA_END = '<!-- GA4 開始 -->', '<!-- GA4 終了 -->'
 # GA4（無料版）。page_location はクエリ文字列を除いて送り、個人情報を含みうる値を送らない。
+# set で全イベント（ページビュー後のスクロール等を含む）に同じ値を適用する。
 # 自社の確認アクセスは、一度 ?internal=1 付きで開いたブラウザを traffic_type=internal として識別する（?internal=0 で解除）。
 GA_TAG = (GA_START + '<script async src="https://www.googletagmanager.com/gtag/js?id=' + GA_ID + '"></script><script>'
           "(function(){var k='mgn_internal',f=null;try{var q=new URLSearchParams(location.search).get('internal');"
           "if(q==='1')localStorage.setItem(k,'1');if(q==='0')localStorage.removeItem(k);f=localStorage.getItem(k)}catch(e){}"
           "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());"
           "var c={page_location:location.origin+location.pathname};if(f==='1')c.traffic_type='internal';"
-          "gtag('config','" + GA_ID + "',c)})();</script>" + GA_END)
+          "gtag('set',c);gtag('config','" + GA_ID + "',c)})();</script>" + GA_END)
 
 
 def set_ga(text):
