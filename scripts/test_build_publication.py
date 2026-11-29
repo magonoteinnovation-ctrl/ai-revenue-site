@@ -7,6 +7,18 @@ from build_publication import build, BASE, NS, OFFICIAL_URL, SNS_LINKS, page_dat
 
 
 class PublicationTests(unittest.TestCase):
+    def test_article_ads_before_headings_not_after(self):
+        para = '<p>' + '説明文です。' * 40 + '</p>'
+        page = ('<html><head></head><body><main><h1>記事</h1>' + para +
+                ''.join(f'<h2>{n}．見出し</h2>{para}<ul><li>項目</li></ul>' for n in range(1, 7)) +
+                '<aside>出典</aside><section class="related"><h2>関連</h2></section></main></body></html>')
+        out = set_article_ads(page)
+        self.assertEqual(out.count('<!-- 記事広告 開始 -->'), 2)
+        for i in [j for j in range(len(out)) if out.startswith('<!-- 記事広告 開始 -->', j)]:
+            self.assertNotRegex(out[:i], r'</h[1-4]>\s*$')
+            self.assertEqual(out[:i].count('<ul'), out[:i].count('</ul>'))
+            self.assertRegex(out[i:i + 2000], r'<!-- 記事広告 終了 -->(<h2>|<aside>)')
+
     def test_article_ads_only_between_sections(self):
         sec = lambda n, body='<p>説明</p>': f'<section><h2>{n}</h2>{body}</section>\n'
         page = ('<html><head></head><body><main><h1>記事</h1>' + sec('1．') +
