@@ -5,10 +5,22 @@ import unittest
 from check_publication import check, seo_errors
 
 GOOD = ('<html><head><title>記事｜暮らしのまごの手</title><meta name="description" content="説明">'
-        '<link rel="canonical" href="https://example.com/a.html"></head><body><h1>見出し</h1>{body}</body></html>')
+        '<link rel="canonical" href="https://example.com/a.html">'
+        '<script async src="https://www.googletagmanager.com/gtag/js?id=G-2LC670W2CG"></script></head><body><h1>見出し</h1>{body}</body></html>')
 
 
 class CheckTests(unittest.TestCase):
+    def test_pending_confirmation_blocks_publication(self):
+        page = GOOD.format(body='<p data-pending-confirmation="tax">確認中</p>')
+        self.assertTrue(any('確認中の項目' in e for e in seo_errors('a.html', page)))
+
+    def test_ga4_tag_must_appear_once(self):
+        page = GOOD.format(body='')
+        missing = page.replace('<script async src="https://www.googletagmanager.com/gtag/js?id=G-2LC670W2CG"></script>', '')
+        self.assertIn('a.html: GA4タグが1つではありません', seo_errors('a.html', missing))
+        doubled = page.replace('</head>', '<script async src="https://www.googletagmanager.com/gtag/js?id=G-2LC670W2CG"></script></head>')
+        self.assertIn('a.html: GA4タグが1つではありません', seo_errors('a.html', doubled))
+
     def test_good_page_passes(self):
         self.assertEqual(seo_errors('a.html', GOOD.format(body='')), [])
 
