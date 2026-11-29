@@ -3,10 +3,17 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from build_publication import build, BASE, NS, OFFICIAL_URL, SNS_LINKS, page_date
+from build_publication import build, BASE, NS, OFFICIAL_URL, SNS_LINKS, page_date, set_ga, GA_ID
 
 
 class PublicationTests(unittest.TestCase):
+    def test_ga4_tag_once_and_strips_query(self):
+        page = set_ga(set_ga('<html><head></head><body></body></html>'))
+        self.assertEqual(page.count('gtag/js?id=' + GA_ID), 1)
+        self.assertIn('page_location:location.origin+location.pathname', page)
+        self.assertIn("c.traffic_type='internal'", page)
+        self.assertNotIn('location.href', page)
+
     def test_build_links_escape_and_sitemap(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
