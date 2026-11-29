@@ -174,6 +174,24 @@ def seo_meta(text, url, kind, modified=None, image=None):
     return text.replace('</head>', block + '\n</head>', 1)
 
 
+GA_ID = 'G-2LC670W2CG'
+GA_START, GA_END = '<!-- GA4 開始 -->', '<!-- GA4 終了 -->'
+# GA4（無料版）。page_location はクエリ文字列を除いて送り、個人情報を含みうる値を送らない。
+# 自社の確認アクセスは、一度 ?internal=1 付きで開いたブラウザを traffic_type=internal として識別する（?internal=0 で解除）。
+GA_TAG = (GA_START + '<script async src="https://www.googletagmanager.com/gtag/js?id=' + GA_ID + '"></script><script>'
+          "(function(){var k='mgn_internal',f=null;try{var q=new URLSearchParams(location.search).get('internal');"
+          "if(q==='1')localStorage.setItem(k,'1');if(q==='0')localStorage.removeItem(k);f=localStorage.getItem(k)}catch(e){}"
+          "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());"
+          "var c={page_location:location.origin+location.pathname};if(f==='1')c.traffic_type='internal';"
+          "gtag('config','" + GA_ID + "',c)})();</script>" + GA_END)
+
+
+def set_ga(text):
+    """全ページの head に GA4 タグを1つだけ置く（再生成時も重複させない）。"""
+    text = re.sub(re.escape(GA_START) + '.*?' + re.escape(GA_END) + r'\n?', '', text, flags=re.S)
+    return text.replace('</head>', GA_TAG + '\n</head>', 1)
+
+
 def set_canonical(text, url):
     # 所有権確認と広告コードを、生成ページにも重複せず配置する。
     meta = '<meta name="google-adsense-account" content="ca-pub-8158546915072061">'
@@ -183,7 +201,8 @@ def set_canonical(text, url):
     if 'pagead/js/adsbygoogle.js' not in text:
         text = text.replace('</head>', script + '\n</head>', 1)
     text = re.sub(r'<link\b[^>]*\brel=["\x27]canonical["\x27][^>]*>\s*', '', text, flags=re.I)
-    return text.replace('</head>', '<link rel="canonical" href="' + html.escape(url, quote=True) + '">\n</head>')
+    text = text.replace('</head>', '<link rel="canonical" href="' + html.escape(url, quote=True) + '">\n</head>')
+    return set_ga(text)
 
 
 def build(root=ROOT):
