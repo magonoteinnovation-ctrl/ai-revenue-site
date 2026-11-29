@@ -3,10 +3,31 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from build_publication import build, BASE, NS, OFFICIAL_URL, SNS_LINKS, page_date, set_ga, GA_ID
+from build_publication import build, BASE, NS, OFFICIAL_URL, SNS_LINKS, page_date, set_ga, GA_ID, set_article_ads, ARTICLE_AD_SLOTS
 
 
 class PublicationTests(unittest.TestCase):
+    def test_article_ads_only_between_sections(self):
+        sec = lambda n, body='<p>説明</p>': f'<section><h2>{n}</h2>{body}</section>\n'
+        page = ('<html><head></head><body><main><h1>記事</h1>' + sec('1．') +
+                sec('2．', '<table><tr><td>料金</td></tr></table><ul><li>項目</li></ul>') + sec('3．') +
+                sec('4．', '<p>説明</p><section aria-label="道具を探す"><a rel="nofollow sponsored" href="#">PR</a></section>') +
+                '<section class="card" aria-label="運営会社への作業相談"><h2>相談</h2></section><aside>出典</aside></main></body></html>')
+        out = set_article_ads(set_article_ads(page))
+        self.assertEqual(out.count('<!-- 記事広告 開始 -->'), out.count('<!-- 記事広告 終了 -->'))
+        self.assertLessEqual(out.count('<!-- 記事広告 開始 -->'), 2)
+        for part in out.split('<!-- 記事広告 開始 -->')[1:]:
+            pass
+        for i in [j for j in range(len(out)) if out.startswith('<!-- 記事広告 開始 -->', j)]:
+            before = out[:i]
+            self.assertTrue(before.rstrip().endswith('</section>'))
+            self.assertEqual(before.count('<table'), before.count('</table>'))
+            self.assertEqual(before.count('<ul'), before.count('</ul>'))
+            self.assertNotIn('sponsored', before[-300:])
+        # アフィリエイトで終わる4．の直後と、相談カードの直後には置かない
+        self.assertNotIn('</section></section>' + '<!-- 記事広告 開始 -->', out)
+        self.assertNotIn('相談</h2></section><!-- 記事広告 開始 -->', out)
+
     def test_ga4_tag_once_and_strips_query(self):
         page = set_ga(set_ga('<html><head></head><body></body></html>'))
         self.assertEqual(page.count('gtag/js?id=' + GA_ID), 1)
