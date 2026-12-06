@@ -125,7 +125,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: サイトを公開
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
   verify:
     # 公開後に、公開中のトップ（/ と /index.html）で買い物ボタン・手動広告枠・代表記事リンクを検査する
