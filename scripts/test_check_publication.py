@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from check_publication import amazon_errors, check, seo_errors
+from check_publication import amazon_errors, check, secret_errors, seo_errors
 
 GOOD = ('<html><head><title>記事｜暮らしのまごの手</title><meta name="description" content="説明">'
         '<link rel="canonical" href="https://example.com/a.html">'
@@ -35,6 +35,25 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(amazon_errors('a.html', ok.replace('sponsored ', '')))
         self.assertTrue(amazon_errors('a.html', ok.replace('適格販売により収入を得ています', '')))
         self.assertEqual(amazon_errors('a.html', '<a href="https://www.amazon.co.jp/gp/help/x">help</a>'), [])
+
+    def test_secret_files_and_values_are_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'articles').mkdir()
+            (root / 'index.html').write_text('<p>ok</p>', encoding='utf-8')
+            self.assertEqual(secret_errors(root), [])
+            (root / 'articles' / '.env').write_text('X=1', encoding='utf-8')
+            (root / 'articles' / 'a.html').write_text('-----BEGIN RSA PRIVATE KEY-----', encoding='utf-8')
+            errors = secret_errors(root)
+            self.assertTrue(any('.env' in e for e in errors))
+            self.assertTrue(any('秘密鍵' in e for e in errors))
+            self.assertFalse(any('BEGIN' in e for e in errors))
+
+    def test_public_ids_are_not_treated_as_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'index.html').write_text('G-2LC670W2CG ca-pub-0000000000000000 tag=magonoteinnov-22', encoding='utf-8')
+            self.assertEqual(secret_errors(root), [])
 
     def test_good_page_passes(self):
         self.assertEqual(seo_errors('a.html', GOOD.format(body='')), [])

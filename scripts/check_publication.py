@@ -138,6 +138,50 @@ def amazon_errors(name, text):
         errors.append(f'{name}: Amazonリンクがあるのにアソシエイトの開示文がありません')
     return errors
 
+# 公開対象（update-articles.yml の「公開用ファイルだけを準備」と同じ範囲）に、
+# 秘密情報・認証データ・社内レポートが混ざっていないかを確かめる。値は表示せず、場所と種類だけを出す。
+SENSITIVE_NAME = re.compile(
+    r'(^\.env(\..*)?$|\.(pem|key|p12|pfx|jks|keystore)$|^id_(rsa|dsa|ecdsa|ed25519)|'
+    r'^(credentials?|client_secret|service[-_]?account|token)[^/]*\.json$|社内|収益レポート|revenue[-_]?report)',
+    re.I)
+SENSITIVE_TEXT = (
+    ('秘密鍵', re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')),
+    ('Google APIキーの形式', re.compile(r'AIza[0-9A-Za-z_\-]{35}')),
+    ('GitHubトークンの形式', re.compile(r'\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})')),
+    ('Slackトークンの形式', re.compile(r'\bxox[abpr]-[A-Za-z0-9-]{10,}')),
+    ('AWSアクセスキーの形式', re.compile(r'\bAKIA[0-9A-Z]{16}\b')),
+    ('APIキーの代入', re.compile(r'\b[A-Z0-9_]*(API_KEY|SECRET|TOKEN)\s*=\s*["\']?[A-Za-z0-9_\-]{16,}')),
+)
+TEXT_SUFFIXES = {'.html', '.css', '.js', '.json', '.txt', '.xml', '.webmanifest', '.md', '.csv', '.svg', ''}
+
+
+def public_files(root):
+    root = Path(root)
+    files = [p for pattern in ('*.html', '*.css', '*.png', 'articles.json', 'sitemap.xml', 'sitemap.txt',
+                               'robots.txt', 'manifest.webmanifest') for p in root.glob(pattern)]
+    for folder in ('articles', 'app'):
+        if (root / folder).is_dir():
+            files += [p for p in (root / folder).rglob('*') if p.is_file()]
+    return sorted(set(files))
+
+
+def secret_errors(root=ROOT):
+    root = Path(root)
+    errors = []
+    for file in public_files(root):
+        name = str(file.relative_to(root))
+        if SENSITIVE_NAME.search(file.name):
+            errors.append(f'{name}: 公開対象に秘密情報・社内資料と思われるファイル名があります')
+            continue
+        if file.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        text = file.read_text(encoding='utf-8', errors='ignore')
+        for label, pattern in SENSITIVE_TEXT:
+            if pattern.search(text):
+                errors.append(f'{name}: 公開対象に{label}と思われる文字列があります（値は表示しません）')
+    return errors
+
+
 def check(root=ROOT):
     root = root.resolve()
     files = sorted(root.glob('*.html')) + sorted((root / 'articles').glob('*.html'))
@@ -181,6 +225,7 @@ def check(root=ROOT):
     for file in sorted(root.glob('*.html')) + sorted((root / 'articles').glob('*.html')):
         errors.extend(amazon_errors(str(file.relative_to(root)), file.read_text(encoding='utf-8')))
     errors.extend(app_errors(root))
+    errors.extend(secret_errors(root))
     # Amazonアソシエイト規約（運営規約(g)・審査「紹介料の使用目的が寄付・支援」）対策：
     # 商品購入と地域支援・まごマートを結び付ける表現を公開ページに入れない
     support_pat = re.compile(r'(紹介料|広告収益|報酬)[^。]{0,40}(地域|まごマート|出店|寄付|支援|還元)'

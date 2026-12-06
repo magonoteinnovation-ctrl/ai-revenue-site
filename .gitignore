@@ -1,3 +1,26 @@
 __pycache__/
 .env
 *.pyc
+
+# 秘密情報・認証データ（値の入っていないサンプルは登録できるよう除外しない）
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+service-account*.json
+token.json
+
+# 社内の収益レポート・管理画面の書き出し（公開リポジトリに置かない）
+社内/
+internal/
+*社内レポート*
+*収益レポート*
+revenue-report*

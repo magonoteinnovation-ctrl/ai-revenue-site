@@ -1,0 +1,9 @@
+# GitHub Actions の更新を週1回確認する（SHA固定したActionの更新提案を受け取るため）
+# 提案はPRとして届くだけで、自動では取り込まれない
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
