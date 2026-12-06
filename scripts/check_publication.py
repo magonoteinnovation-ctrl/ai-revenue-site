@@ -123,6 +123,21 @@ def app_errors(root):
             errors.append(f'app: リンク先がありません {ref}')
     return errors
 
+
+def amazon_errors(name, text):
+    """Amazonへのリンク（ヘルプページを除く）に正規のトラッキングIDと rel=sponsored があり、ページに開示文があるか。"""
+    errors = []
+    found = False
+    for tag in re.findall(r'<a\b[^>]*href="https://www\.amazon\.co\.jp[^"]*"[^>]*>', text):
+        if '/gp/help/' in tag:
+            continue
+        found = True
+        if 'tag=magonoteinnov-22' not in tag or 'sponsored' not in tag:
+            errors.append(f'{name}: Amazonリンクに正規のトラッキングID（magonoteinnov-22）または rel="sponsored" がありません')
+    if found and '適格販売により収入を得ています' not in text:
+        errors.append(f'{name}: Amazonリンクがあるのにアソシエイトの開示文がありません')
+    return errors
+
 def check(root=ROOT):
     root = root.resolve()
     files = sorted(root.glob('*.html')) + sorted((root / 'articles').glob('*.html'))
@@ -163,6 +178,8 @@ def check(root=ROOT):
             errors.append('index.html: Amazonアソシエイトの導線がないか、トラッキングID・開示文言・PR表記が欠けています')
         elif top.find('id="categories"') > top.find('<!-- Amazonトップ（アソシエイト）開始 -->'):
             errors.append('index.html: Amazonの導線が「気になるテーマを選ぶ」より上にあります')
+    for file in sorted(root.glob('*.html')) + sorted((root / 'articles').glob('*.html')):
+        errors.extend(amazon_errors(str(file.relative_to(root)), file.read_text(encoding='utf-8')))
     errors.extend(app_errors(root))
     # Amazonアソシエイト規約（運営規約(g)・審査「紹介料の使用目的が寄付・支援」）対策：
     # 商品購入と地域支援・まごマートを結び付ける表現を公開ページに入れない

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from check_publication import check, seo_errors
+from check_publication import amazon_errors, check, seo_errors
 
 GOOD = ('<html><head><title>記事｜暮らしのまごの手</title><meta name="description" content="説明">'
         '<link rel="canonical" href="https://example.com/a.html">'
@@ -27,6 +27,14 @@ class CheckTests(unittest.TestCase):
         self.assertIn('a.html: GA4タグが1つではありません', seo_errors('a.html', missing))
         doubled = page.replace('</head>', '<script async src="https://www.googletagmanager.com/gtag/js?id=G-2LC670W2CG"></script></head>')
         self.assertIn('a.html: GA4タグが1つではありません', seo_errors('a.html', doubled))
+
+    def test_amazon_links_need_tag_sponsored_and_disclosure(self):
+        ok = '<a href="https://www.amazon.co.jp/s?k=a&amp;tag=magonoteinnov-22" rel="nofollow sponsored noopener">A</a>適格販売により収入を得ています'
+        self.assertEqual(amazon_errors('a.html', ok), [])
+        self.assertTrue(amazon_errors('a.html', ok.replace('magonoteinnov-22', 'other-22')))
+        self.assertTrue(amazon_errors('a.html', ok.replace('sponsored ', '')))
+        self.assertTrue(amazon_errors('a.html', ok.replace('適格販売により収入を得ています', '')))
+        self.assertEqual(amazon_errors('a.html', '<a href="https://www.amazon.co.jp/gp/help/x">help</a>'), [])
 
     def test_good_page_passes(self):
         self.assertEqual(seo_errors('a.html', GOOD.format(body='')), [])

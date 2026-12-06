@@ -68,3 +68,14 @@ body :is(main h3 > a,main h3 + p + a,main p > a:only-child:not(.button):not(.btn
 
 /* 広告を含むページの上部表記（ステルスマーケティング対策） */
 .pr-note{display:inline-block;margin:4px 0 8px;padding:6px 12px;border:1px solid #c9d8cc;border-radius:8px;background:#fff;font-size:15px;color:#344f41}
+
+/* 記事内の買い物案内（PR）。スマホでも押しやすいよう、リンクを1行ずつ高さ48px以上のボタンにする */
+.shop-guide{margin:28px 0;padding:18px 20px;background:#fff;border:1px solid #dce5db;border-radius:16px}
+.shop-guide ul{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
+.shop-guide li a{display:flex;align-items:center;min-height:48px;padding:10px 14px;border:2px solid #176544;border-radius:10px;background:#f6faf5;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.shop-guide li a::after{content:"→";margin-left:auto;padding-left:10px}
+.shop-guide li small{display:block;margin:4px 2px 0}
+/* 記事冒頭の「先に結論」 */
+.answer-box{margin:24px 0;padding:18px 22px;background:#fff;border:2px solid #176544;border-radius:14px}
+.answer-box h2{margin:0 0 8px;font-size:21px}
+.answer-box ul{margin:8px 0 4px;padding-left:1.2em}
