@@ -110,7 +110,7 @@ jobs:
           if [ -d app ]; then cp -R app _site/; fi
           test -f _site/index.html && test -f _site/readability.css
           test -f _site/manifest.webmanifest && test -f _site/icon-192.png && test -f _site/icon-512.png && test -f _site/favicon.png
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
   deploy:
